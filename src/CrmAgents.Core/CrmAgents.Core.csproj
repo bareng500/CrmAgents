@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>CrmAgents.Core</RootNamespace>
+    <AssemblyName>CrmAgents.Core</AssemblyName>
+    <!-- Anthropic SDK tiplerini (init/required üyeler, koleksiyon ifadeleri) kullanabilmek için -->
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Claude API resmi C# SDK'sı (.NET Standard 2.0 => net462 uyumlu) -->
+    <PackageReference Include="Anthropic" Version="13.18.0" />
+    <!-- Dynamics CRM bağlantısı (CrmServiceClient) ve SDK -->
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.60" />
+    <PackageReference Include="Microsoft.CrmSdk.XrmTooling.CoreAssembly" Version="9.1.1.65" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.ServiceModel" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+
+</Project>

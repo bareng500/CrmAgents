@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Dynamics CRM plugin derlemesi.
+    - .NET Framework 4.6.2 (Dynamics 365 sandbox gereksinimi)
+    - Güçlü adla imzalı (plugin kaydı için zorunlu)
+    - SDK dışında bağımlılık YOK (sandbox'a yalnızca bu DLL yüklenir)
+    Plugin Geliştirme Ajanı yeni sınıfları Plugins\ klasörüne yazar; tüm .cs dosyaları otomatik derlenir.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Crm.Plugins</RootNamespace>
+    <AssemblyName>Crm.Plugins</AssemblyName>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\CrmKey.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.60" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.ServiceModel" />
+  </ItemGroup>
+
+</Project>

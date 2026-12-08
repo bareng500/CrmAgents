@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Dynamics CRM Custom Workflow Activity derlemesi.
+    - .NET Framework 4.6.2, güçlü adla imzalı
+    Workflow Geliştirme Ajanı yeni aktiviteleri Activities\ klasörüne yazar.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Crm.Workflows</RootNamespace>
+    <AssemblyName>Crm.Workflows</AssemblyName>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\CrmKey.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.60" />
+    <PackageReference Include="Microsoft.CrmSdk.Workflow" Version="9.0.2.42" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Activities" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.ServiceModel" />
+  </ItemGroup>
+
+</Project>

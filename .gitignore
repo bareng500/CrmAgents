@@ -1,0 +1,23 @@
+## Derleme çıktıları
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+## Ajan çalışma günlükleri ve geçici çıktılar
+ciktilar/loglar/
+ciktilar/ozet_*.md
+
+## Dışa aktarılan çözüm paketleri (kaynak kontrolünde açılmış hali tutulur)
+cozum/paketler/
+
+## Yerel araçlar (SolutionPackager vb.)
+araclar/
+
+## Gizli bilgiler
+# Yerel yapılandırma (bağlantı dizeleri): depoda yalnızca App.config.ornek şablonu tutulur
+src/CrmAgents.Runner/App.config
+.env
+*.pfx
+*.p12

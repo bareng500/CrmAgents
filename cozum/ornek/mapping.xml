@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SolutionPackager eşleme dosyası (örnek).
+  Paketleme sırasında çözüm klasöründeki DLL'ler yerine derleme çıktısındaki güncel DLL'leri kullanır.
+  'to' yolları bu mapping dosyasının bulunduğu klasöre göredir.
+  Kullanım:  .\cozum\paketle.ps1 -CozumAdi <Ad>   (betik cozum\<Ad>\mapping.xml dosyasını otomatik kullanır)
+-->
+<Mapping>
+  <FileToFile map="Crm.Plugins.dll"   to="..\..\src\Crm.Plugins\bin\Release\net462\Crm.Plugins.dll" />
+  <FileToFile map="Crm.Workflows.dll" to="..\..\src\Crm.Workflows\bin\Release\net462\Crm.Workflows.dll" />
+</Mapping>

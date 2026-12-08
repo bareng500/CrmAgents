@@ -1,0 +1,133 @@
+// Dynamics CRM ajan kataloğu
+// - Her ajan kendi Claude konuşmasında, kendi CRM bağlantısıyla ve kendi erişim profiliyle PARALEL çalışır.
+// - "araclar": ajana sunulan araçlar. Erişim profili izin vermeyen araçlar otomatik olarak çıkarılır.
+// - "erisim": örnek erişim profili (CRM bağlantısı + yetkiler + dosya sistemi okuma/yazma klasörleri).
+// - "asama": --mod pipeline ile çalışırken sıra (aynı aşamadakiler paralel çalışır).
+{
+  "varsayilanlar": {
+    "model": "claude-opus-5-5",
+    "efor": "high",
+    "enFazlaTur": 40,
+    "enFazlaCiktiToken": 16000,
+    "redYedekModeli": true,
+    "ortakPrompt": "promptlar/_ortak.md"
+  },
+
+  "ajanlar": [
+    {
+      "id": "talep-analiz",
+      "ad": "Talep Analiz Ajanı",
+      "aciklama": "Talebi okuyup CRM şemasını doğrulayarak talep analiz dokümanını (fonksiyonel gereksinimler, veri modeli, plugin/workflow ihtiyaçları, kabul kriterleri) üretir.",
+      "asama": 1,
+      "efor": "high",
+      "prompt": "promptlar/talep-analiz.md",
+      "renk": "Cyan",
+      "araclar": [
+        "list_files", "read_file", "write_file",
+        "crm_list_entities", "crm_get_entity_metadata", "crm_fetchxml_query",
+        "crm_list_plugin_steps", "crm_list_processes"
+      ],
+      "erisim": {
+        "crmBaglantisi": "CrmOkuma",
+        "crm": {
+          "metadataOkuma": true,
+          "veriSorgulama": true,
+          "enFazlaKayit": 20,
+          "cozumYonetimi": false,
+          "cozumDisaAktarma": false
+        },
+        "dosyaSistemi": {
+          "okuma": [ "talepler", "sablonlar", "ciktilar", "src/Crm.Plugins", "src/Crm.Workflows" ],
+          "yazma": [ "ciktilar/analiz" ]
+        }
+      }
+    },
+
+    {
+      "id": "plugin-gelistirici",
+      "ad": "Plugin Geliştirme Ajanı",
+      "aciklama": "Sunucu tarafı iş kurallarını .NET Framework 4.6.2 Dynamics CRM plugin'leri olarak yazar ve plugin kayıt (registration) dokümanını hazırlar.",
+      "asama": 2,
+      "efor": "high",
+      "prompt": "promptlar/plugin-gelistirici.md",
+      "renk": "Green",
+      "araclar": [
+        "list_files", "read_file", "write_file",
+        "crm_get_entity_metadata", "crm_list_plugin_steps", "crm_fetchxml_query"
+      ],
+      "erisim": {
+        "crmBaglantisi": "CrmOkuma",
+        "crm": {
+          "metadataOkuma": true,
+          "veriSorgulama": true,
+          "enFazlaKayit": 50,
+          "cozumYonetimi": false,
+          "cozumDisaAktarma": false
+        },
+        "dosyaSistemi": {
+          "okuma": [ "talepler", "sablonlar", "ciktilar/analiz", "src/Crm.Plugins" ],
+          "yazma": [ "src/Crm.Plugins/Plugins", "ciktilar/plugin" ]
+        }
+      }
+    },
+
+    {
+      "id": "workflow-gelistirici",
+      "ad": "Workflow Geliştirme Ajanı",
+      "aciklama": "Süreç otomasyonlarını klasik workflow/action olarak tasarlar; tasarımcının yapamadığı adımlar için .NET Framework 4.6.2 Custom Workflow Activity yazar.",
+      "asama": 2,
+      "efor": "high",
+      "prompt": "promptlar/workflow-gelistirici.md",
+      "renk": "Magenta",
+      "araclar": [
+        "list_files", "read_file", "write_file",
+        "crm_get_entity_metadata", "crm_list_processes", "crm_fetchxml_query"
+      ],
+      "erisim": {
+        "crmBaglantisi": "CrmOkuma",
+        "crm": {
+          "metadataOkuma": true,
+          "veriSorgulama": true,
+          "enFazlaKayit": 50,
+          "cozumYonetimi": false,
+          "cozumDisaAktarma": false
+        },
+        "dosyaSistemi": {
+          "okuma": [ "talepler", "sablonlar", "ciktilar/analiz", "src/Crm.Workflows" ],
+          "yazma": [ "src/Crm.Workflows/Activities", "ciktilar/workflow" ]
+        }
+      }
+    },
+
+    {
+      "id": "cozum-paketleyici",
+      "ad": "Çözüm Paketi Ajanı",
+      "aciklama": "Yayıncı/çözümü hazırlar, etkilenen bileşenleri çözüme ekler, çözümü dışa aktarır ve SolutionPackager eşlemesi ile dağıtım planını (DEV→TEST→PROD) yazar.",
+      "asama": 3,
+      "efor": "medium",
+      "prompt": "promptlar/cozum-paketleyici.md",
+      "renk": "Yellow",
+      "araclar": [
+        "list_files", "read_file", "write_file",
+        "crm_get_entity_metadata",
+        "crm_list_solutions", "crm_get_solution_components",
+        "crm_list_plugin_steps", "crm_list_processes",
+        "crm_create_solution", "crm_add_solution_component", "crm_export_solution"
+      ],
+      "erisim": {
+        "crmBaglantisi": "CrmOzellestirme",
+        "crm": {
+          "metadataOkuma": true,
+          "veriSorgulama": true,
+          "enFazlaKayit": 200,
+          "cozumYonetimi": true,
+          "cozumDisaAktarma": true
+        },
+        "dosyaSistemi": {
+          "okuma": [ "talepler", "sablonlar", "ciktilar", "src/Crm.Plugins", "src/Crm.Workflows", "cozum" ],
+          "yazma": [ "cozum", "ciktilar/cozum" ]
+        }
+      }
+    }
+  ]
+}
