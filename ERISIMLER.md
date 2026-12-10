@@ -7,7 +7,7 @@ Her ajanın erişimi üç katmanda sınırlandırılır:
 3. **Dosya sistemi:** `erisim.dosyaSistemi`. Ajan yalnızca listelenen klasörleri okuyabilir ve yazabilir. Çalışma alanı dışına (`..`) çıkamaz.
 
 Ek korumalar (kodda sabit, `AccessGuard`):
-- `App.config`, `*.exe.config`, `.env`, `*.snk`, `*.pfx`, `*.key` dosyaları hiçbir ajana açık değildir.
+- `App.config`, `*.exe.config`, `ConnectionStrings.config`, `.env` ve `.env.*`, `*.snk`, `*.pfx`, `*.p12`, `*.pem`, `*.key`, `*.publishsettings`, `*.user` dosyaları hiçbir ajana açık değildir.
 - `.csproj`, `.sln`, `.config`, `.dll`, `.exe` dosyaları hiçbir ajan tarafından değiştirilemez.
 - `ajanlar/` klasörü (ajan tanımları ve promptlar) ajanlar tarafından değiştirilemez.
 - `Crm:DryRun=true` (varsayılan) iken CRM'e yazan araçlar yalnızca plan döndürür. Gerçek değişiklik için `--uygula` gerekir.

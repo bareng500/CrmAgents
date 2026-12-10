@@ -18,8 +18,8 @@ namespace CrmAgents.Core.Access
     public sealed class AccessGuard
     {
         // Hiçbir ajanın okuyamayacağı / yazamayacağı dosyalar (bağlantı bilgisi, anahtar vb.)
-        private static readonly string[] DeniedFileNames = { "app.config", "web.config", ".env" };
-        private static readonly string[] DeniedExtensions = { ".snk", ".pfx", ".p12", ".pem", ".key", ".user" };
+        private static readonly string[] DeniedFileNames = { "app.config", "web.config", "connectionstrings.config", ".env" };
+        private static readonly string[] DeniedExtensions = { ".snk", ".pfx", ".p12", ".pem", ".key", ".user", ".publishsettings" };
 
         // Okunabilse de hiçbir ajanın değiştiremeyeceği dosya türleri (proje/çözüm yapısı)
         private static readonly string[] ReadOnlyExtensions = { ".csproj", ".sln", ".props", ".targets", ".config", ".exe", ".dll" };
@@ -128,6 +128,7 @@ namespace CrmAgents.Core.Access
         {
             var name = Path.GetFileName(fullPath);
             return DeniedFileNames.Contains(name, StringComparer.OrdinalIgnoreCase)
+                   || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase)   // .env.local, .env.production ...
                    || name.EndsWith(".exe.config", StringComparison.OrdinalIgnoreCase)
                    || DeniedExtensions.Contains(Path.GetExtension(fullPath), StringComparer.OrdinalIgnoreCase);
         }
