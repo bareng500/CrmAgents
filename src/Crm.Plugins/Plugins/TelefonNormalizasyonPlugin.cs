@@ -65,8 +65,12 @@ namespace Crm.Plugins
             foreach (var c in value)
                 if (char.IsDigit(c)) rakamlar.Append(c);
 
+            // Kabul edilen girişler: "0090 5XX…" (uluslararası 00 öneki), "+90 0 5XX…" (ülke kodundan sonra
+            // fazladan 0), "+90 5XX…", "0 5XX…" ve "5XX…". Hepsi 10 haneli ulusal numaraya indirgenir.
             var d = rakamlar.ToString();
-            if (d.Length == 12 && d.StartsWith("90")) d = d.Substring(2);
+            if (d.Length == 14 && d.StartsWith("0090")) d = d.Substring(4);
+            else if (d.Length == 13 && d.StartsWith("900")) d = d.Substring(3);
+            else if (d.Length == 12 && d.StartsWith("90")) d = d.Substring(2);
             else if (d.Length == 11 && d.StartsWith("0")) d = d.Substring(1);
 
             if (d.Length != 10) return null;
