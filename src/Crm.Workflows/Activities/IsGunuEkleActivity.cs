@@ -39,14 +39,22 @@ namespace Crm.Workflows
         {
             var baslangicUtc = DateTime.SpecifyKind(BaslangicTarihi.Get(executionContext), DateTimeKind.Utc);
             var gun = IsGunuSayisi.Get(executionContext);
-            var tatiller = TatilleriOku(ResmiTatiller.Get(executionContext));
+            var gecersizTatiller = new List<string>();
+            var tatiller = TatilleriOku(ResmiTatiller.Get(executionContext), gecersizTatiller);
+            if (gecersizTatiller.Count > 0)
+            {
+                // Hatalı yazılmış bir tatil sessizce yok sayılırsa son tarih bir gün erken çıkar; izlemede görünür kılınır.
+                context.Trace("UYARI: yyyy-MM-dd biçiminde olmadığı için yok sayılan tatil girdileri: "
+                              + string.Join(", ", gecersizTatiller));
+            }
 
             var tz = TimeZoneInfo.FindSystemTimeZoneById(TurkiyeSaatDilimi);
             var yerel = TimeZoneInfo.ConvertTimeFromUtc(baslangicUtc, tz);
             var sonucYerel = IsGunuEkle(yerel, gun, tatiller);
             var sonucUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(sonucYerel, DateTimeKind.Unspecified), tz);
 
-            context.Trace("Başlangıç (TR): " + yerel.ToString("u") + ", +" + gun + " iş günü = " + sonucYerel.ToString("u"));
+            context.Trace("Başlangıç (TR): " + yerel.ToString("u") + ", " + gun.ToString("+0;-0;0", CultureInfo.InvariantCulture)
+                          + " iş günü = " + sonucYerel.ToString("u"));
             SonucTarihi.Set(executionContext, sonucUtc);
         }
 
@@ -73,13 +81,23 @@ namespace Crm.Workflows
 
         internal static ISet<DateTime> TatilleriOku(string deger)
         {
+            return TatilleriOku(deger, null);
+        }
+
+        /// <summary>Tatil listesini okur; ayrıştırılamayan girdiler (verildiyse) <paramref name="gecersizler"/> listesine eklenir.</summary>
+        internal static ISet<DateTime> TatilleriOku(string deger, ICollection<string> gecersizler)
+        {
             var sonuc = new HashSet<DateTime>();
             if (string.IsNullOrWhiteSpace(deger)) return sonuc;
 
             foreach (var parca in deger.Split(new[] { ';', ',', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                if (DateTime.TryParseExact(parca.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+                var metin = parca.Trim();
+                if (metin.Length == 0) continue;
+                if (DateTime.TryParseExact(metin, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
                     sonuc.Add(t.Date);
+                else
+                    gecersizler?.Add(metin);
             }
             return sonuc;
         }
