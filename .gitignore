@@ -4,6 +4,8 @@ obj/
 .vs/
 *.user
 *.suo
+TestSonuclari/
+TestResults/
 
 ## Ajan çalışma günlükleri ve geçici çıktılar
 ciktilar/loglar/

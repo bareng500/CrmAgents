@@ -1,0 +1,42 @@
+# Her push ve pull request'te çözümü derler ve testleri çalıştırır.
+# Testler Claude API'ye ve CRM'e bağlanmaz; gizli bilgi (secret) gerekmez.
+# .NET Framework 4.6.2 testleri ve "Turkey Standard Time" saat dilimi için Windows çalıştırıcısı kullanılır.
+name: Derleme ve testler
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  derle-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Bağımlılıkları geri yükle
+        run: dotnet restore CrmAgents.sln
+
+      - name: Derle (Release)
+        run: dotnet build CrmAgents.sln -c Release --no-restore
+
+      - name: Testleri çalıştır
+        run: dotnet test CrmAgents.sln -c Release --no-build --logger trx --results-directory TestSonuclari
+
+      - name: Test sonuçlarını sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-sonuclari
+          path: TestSonuclari
+          if-no-files-found: ignore

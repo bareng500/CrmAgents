@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CrmAgents birim ve bileşen testleri (.NET Framework 4.6.2, xUnit).
+    Claude API'ye ve CRM'e bağlanmaz: dosya sistemi geçici klasörlerde, CRM servisleri Moq ile taklit edilir.
+    Çalıştırma: dotnet test CrmAgents.sln
+  -->
+  <PropertyGroup>
+    <RootNamespace>CrmAgents.Tests</RootNamespace>
+    <AssemblyName>CrmAgents.Tests</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CrmAgents.Core\CrmAgents.Core.csproj" />
+    <ProjectReference Include="..\..\src\CrmAgents.Runner\CrmAgents.Runner.csproj" />
+    <ProjectReference Include="..\..\src\Crm.Plugins\Crm.Plugins.csproj" />
+    <ProjectReference Include="..\..\src\Crm.Workflows\Crm.Workflows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Activities" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.ServiceModel" />
+  </ItemGroup>
+
+</Project>

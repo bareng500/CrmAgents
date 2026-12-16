@@ -1,5 +1,7 @@
 # CrmAgents — Dynamics CRM Paralel Ajan Fabrikası (.NET Framework 4.6.2)
 
+[![Derleme ve testler](https://github.com/bareng500/CrmAgents/actions/workflows/build.yml/badge.svg)](https://github.com/bareng500/CrmAgents/actions/workflows/build.yml)
+
 Bir iş talebini (requirement) alıp **dört uzman ajanı aynı anda** çalıştıran bir .NET Framework 4.6.2 çözümü:
 
 | Ajan | Kimlik | Ürettiği |
@@ -50,6 +52,8 @@ CrmAgents/
 │  ├─ Crm.Plugins/            ← plugin derlemesi (net462, imzalı) + PluginBase + örnek plugin
 │  ├─ Crm.Workflows/          ← custom workflow activity derlemesi (net462, imzalı) + örnek aktivite
 │  └─ CrmKey.snk              ← örnek güçlü ad anahtarı (kendi anahtarınızla değiştirin)
+├─ tests/CrmAgents.Tests/     ← xUnit testleri (net462): erişim, katalog, araçlar, orkestratör, plugin, workflow
+├─ .github/workflows/         ← CI: her push'ta derleme + testler (Windows)
 ├─ ERISIMLER.md               ← erişim matrisi, CRM uygulama kullanıcıları, gizli bilgi yönetimi
 └─ Directory.Build.props      ← tüm projeler: TargetFramework = net462
 ```
@@ -66,6 +70,29 @@ CrmAgents/
    dotnet build CrmAgents.sln -c Release
    ```
 6. **İmza anahtarı:** `src/CrmKey.snk` örnek amaçlı üretildi. Kurum anahtarınız varsa onunla değiştirin (`sn -k src\CrmKey.snk`).
+7. **Testler:** `dotnet test CrmAgents.sln` (ayrıntılar aşağıda, [Testler](#testler) bölümünde).
+
+## Testler
+
+```powershell
+dotnet test CrmAgents.sln
+```
+
+Testler Claude API'ye ve CRM'e **bağlanmaz**; anahtar veya bağlantı dizesi gerekmez. Dosya sistemi testleri `%TEMP%` altında geçici çalışma alanları kurar, CRM servisleri Moq ile taklit edilir. .NET Framework 4.6.2 hedeflendiği için testler Windows'ta çalışır (CI: `windows-latest`).
+
+| Test sınıfı | Kapsam |
+|---|---|
+| `AccessGuardTests` | Okuma/yazma klasörleri, `..` ve mutlak yolla dışarı çıkma, gizli dosyalar (`App.config`, `.env.*`, `.snk`, `.pfx` …), 8.3 kısa adlar, geçersiz yollar, CRM yetkileri |
+| `AgentCatalogTests` | `ajanlar.json` okuma, varsayılanlar, yorum/sondaki virgül, yinelenen kimlik, geçersiz efor/aşama/tur değerleri, sistem promptu |
+| `RepositoryConfigurationTests` | **Depodaki gerçek katalog:** araçlar kayıtlı mı, promptlar var mı, araç yetkileri profille uyumlu mu, paralel ajanların yazma klasörleri çakışıyor mu |
+| `FileToolsTests`, `ToolRegistryTests`, `ToolArgsTests` | `list_files` / `read_file` / `write_file`, araçların profile ve çevrimdışı moda göre verilmesi, araç girdisi okuma |
+| `AgentOrchestratorTests` | Paralel sınır (`--paralel`), pipeline aşama sırası ve rapor aktarımı, eksik prompt, iptal (Ctrl+C) sonrası özetin korunması |
+| `FetchXmlLimitTests`, `CrmFormatTests` | Kayıt sınırı (`enFazlaKayit`, aggregate dahil), CRM değerlerinin JSON'a çevrilmesi |
+| `TelefonNormalizasyonPluginTests` | Örnek plugin, CRM'in çağırdığı gibi (`IPlugin.Execute`); yabancı numaralara dokunulmaması |
+| `IsGunuEkleActivityTests` | Örnek workflow aktivitesi `WorkflowInvoker` ile: hafta sonu, resmi tatil, Türkiye saati gün sınırı |
+| `CommandLineOptionsTests` | Komut satırı parametreleri ve hatalı kullanım mesajları |
+
+Yeni bir plugin veya workflow aktivitesi eklediğinizde aynı kalıpla (`Mock<IServiceProvider>` / `WorkflowInvoker`) testini `tests/CrmAgents.Tests` altına ekleyin.
 
 ## Çalıştırma
 
@@ -108,6 +135,8 @@ cd src\CrmAgents.Runner\bin\Release\net462
 3. Yeni bir araç gerekiyorsa `src/CrmAgents.Core/Tools/` altına `IAgentTool` uygulayan bir sınıf yazın ve `ToolRegistry.CreateDefault()` içine ekleyin. Araç, gerektirdiği yetkiyi `Permission` ile bildirir; erişim profili bu yetkiyi vermiyorsa araç ajana sunulmaz.
 
 Kod değişikliği gerekmeden ajan eklenebilir, prompt ve erişim değiştirilebilir. Yalnızca yeni araç türleri derleme gerektirir.
+
+Katalog yüklenirken doğrulanır: kimlik yalnızca harf, rakam, `-` ve `_` içerebilir; `efor` `low | medium | high | max` olmalıdır; `asama`, `enFazlaTur`, `enFazlaCiktiToken` ve `enFazlaKayit` en az 1 olmalıdır. Değişiklikten sonra `dotnet test` çalıştırın: `RepositoryConfigurationTests` yeni ajanın araçlarını, promptunu ve yazma klasörlerinin diğer ajanlarla çakışmadığını denetler.
 
 ## Claude API ayrıntıları
 
