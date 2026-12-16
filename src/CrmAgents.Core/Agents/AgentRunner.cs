@@ -22,7 +22,7 @@ namespace CrmAgents.Core.Agents
     /// Her ajan kendi mesaj geçmişini, CRM bağlantısını ve erişim korumasını taşır; bu sayede
     /// birden fazla ajan aynı anda (paralel) güvenle çalışabilir.
     /// </summary>
-    public sealed class AgentRunner
+    public sealed class AgentRunner : IAgentRunner
     {
         private const string ServerSideFallbackBeta = "server-side-fallback-2026-07-01";
 
@@ -94,9 +94,10 @@ namespace CrmAgents.Core.Agents
                     stopwatch.Stop();
                     result.Duration = stopwatch.Elapsed;
                     log.Info(string.Format(
-                        "Bitti: {0} | tur: {1} | araç çağrısı: {2} | token (girdi/çıktı/önbellek okuma): {3}/{4}/{5} | süre: {6:mm\\:ss}",
+                        "Bitti: {0} | tur: {1} | araç çağrısı: {2} | token (girdi/çıktı/önbellek okuma): {3}/{4}/{5} | süre: {6}",
                         result.Status, result.Turns, result.ToolCalls,
-                        result.InputTokens, result.OutputTokens, result.CacheReadTokens, result.Duration));
+                        result.InputTokens, result.OutputTokens, result.CacheReadTokens,
+                        Orchestration.RunSummaryWriter.FormatDuration(result.Duration)));
                 }
             }
 

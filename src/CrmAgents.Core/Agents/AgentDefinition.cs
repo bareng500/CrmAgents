@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace CrmAgents.Core.Agents
 {
@@ -160,6 +161,35 @@ namespace CrmAgents.Core.Agents
             Access = Access ?? new AccessProfile();
             Access.Crm = Access.Crm ?? new CrmAccess();
             Access.FileSystem = Access.FileSystem ?? new FileSystemAccess();
+            Access.FileSystem.Read = Access.FileSystem.Read ?? new List<string>();
+            Access.FileSystem.Write = Access.FileSystem.Write ?? new List<string>();
+            Tools = Tools ?? new List<string>();
+
+            Validate();
+        }
+
+        private static readonly Regex IdPattern = new Regex(@"^[\p{L}\p{N}][\p{L}\p{N}_-]*$");
+        private static readonly string[] Efforts = { "low", "medium", "high", "max" };
+
+        /// <summary>
+        /// Yazım hatalarını çalışma başlamadan yakalar: aksi halde geçersiz efor sessizce 'high' sayılır,
+        /// geçersiz kimlik ise ancak günlük dosyası açılırken (ajan başladıktan sonra) hata verir.
+        /// </summary>
+        private void Validate()
+        {
+            var where = "'" + Id + "' ajanı: ";
+            if (!IdPattern.IsMatch(Id))
+                throw new InvalidDataException(where + "kimlik yalnızca harf, rakam, '-' ve '_' içerebilir (günlük dosyası adında kullanılır).");
+            if (!Efforts.Contains(Effort.Trim().ToLowerInvariant()))
+                throw new InvalidDataException(where + "'efor' değeri geçersiz: '" + Effort + "' (low | medium | high | max).");
+            if (Stage < 1)
+                throw new InvalidDataException(where + "'asama' en az 1 olmalıdır.");
+            if (MaxTurns < 1)
+                throw new InvalidDataException(where + "'enFazlaTur' en az 1 olmalıdır.");
+            if (MaxTokens < 1)
+                throw new InvalidDataException(where + "'enFazlaCiktiToken' en az 1 olmalıdır.");
+            if (Access.Crm.MaxRecords < 1)
+                throw new InvalidDataException(where + "'enFazlaKayit' en az 1 olmalıdır.");
         }
     }
 

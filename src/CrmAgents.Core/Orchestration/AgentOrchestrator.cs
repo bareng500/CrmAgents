@@ -22,18 +22,23 @@ namespace CrmAgents.Core.Orchestration
     /// Ajanları paralel (veya aşamalı paralel) çalıştırır. Her ajan kendi Claude konuşmasına,
     /// CRM bağlantısına ve erişim profiline sahiptir; ortak tek kaynak dosya sistemidir ve
     /// erişim profilleri ajanların farklı klasörlere yazmasını sağlar.
+    /// <para>
+    /// Bir ajanın başlatılamaması (ör. eksik prompt dosyası) ya da iptal, diğer ajanların sonuçlarını
+    /// kaybettirmez: orkestratör istisna fırlatmak yerine o ajan için <see cref="AgentRunStatus.Failed"/>
+    /// veya <see cref="AgentRunStatus.Cancelled"/> durumlu bir sonuç döndürür; böylece özet her zaman yazılır.
+    /// </para>
     /// </summary>
     public sealed class AgentOrchestrator
     {
-        private readonly AgentRunner _runner;
+        private readonly IAgentRunner _runner;
         private readonly AgentCatalog _catalog;
         private readonly RunnerSettings _settings;
 
-        public AgentOrchestrator(AgentRunner runner, AgentCatalog catalog, RunnerSettings settings)
+        public AgentOrchestrator(IAgentRunner runner, AgentCatalog catalog, RunnerSettings settings)
         {
-            _runner = runner;
-            _catalog = catalog;
-            _settings = settings;
+            _runner = runner ?? throw new ArgumentNullException(nameof(runner));
+            _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         }
 
         public string RunId { get; } = DateTime.Now.ToString("yyyyMMdd-HHmmss");
@@ -54,20 +59,9 @@ namespace CrmAgents.Core.Orchestration
         {
             using (var throttle = new SemaphoreSlim(Math.Max(1, _settings.MaxParallelAgents)))
             {
-                var tasks = agents.Select(async agent =>
-                {
-                    await throttle.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    try
-                    {
-                        var systemPrompt = _catalog.BuildSystemPrompt(agent);
-                        var task = BuildTaskMessage(agent, talep, agents, previousResults);
-                        return await _runner.RunAsync(agent, systemPrompt, task, RunId, cancellationToken).ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        throttle.Release();
-                    }
-                }).ToList();
+                var tasks = agents
+                    .Select(agent => RunOneAsync(agent, talep, agents, previousResults, throttle, cancellationToken))
+                    .ToList();
 
                 return await Task.WhenAll(tasks).ConfigureAwait(false);
             }
@@ -79,16 +73,75 @@ namespace CrmAgents.Core.Orchestration
             var all = new List<AgentRunResult>();
             foreach (var stage in agents.GroupBy(a => a.Stage).OrderBy(g => g.Key))
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    // Kalan aşamalar başlatılmaz ama özette görünürler.
+                    all.AddRange(stage.Select(a => NotRun(a, AgentRunStatus.Cancelled, "İptal edildiği için bu aşama başlatılmadı.")));
+                    continue;
+                }
+
                 Console.WriteLine();
                 Console.WriteLine("=== Aşama " + stage.Key + ": " + string.Join(", ", stage.Select(a => a.Id)) + " ===");
-                var results = await RunParallelAsync(stage.ToList(), talep, all, cancellationToken).ConfigureAwait(false);
+                var results = await RunParallelAsync(stage.ToList(), talep, all.ToList(), cancellationToken).ConfigureAwait(false);
                 all.AddRange(results);
             }
             return all;
         }
 
-        private static string BuildTaskMessage(
+        private async Task<AgentRunResult> RunOneAsync(
+            AgentDefinition agent,
+            TalepDocument talep,
+            IReadOnlyList<AgentDefinition> peers,
+            IReadOnlyList<AgentRunResult> previousResults,
+            SemaphoreSlim throttle,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                await throttle.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // --paralel sınırı yüzünden sırada bekleyen ajan: istisna Task.WhenAll'ı düşürüp
+                // biten ajanların sonuçlarını kaybettirirdi.
+                return NotRun(agent, AgentRunStatus.Cancelled, "Sırası gelmeden iptal edildi.");
+            }
+
+            try
+            {
+                string systemPrompt;
+                string task;
+                try
+                {
+                    systemPrompt = _catalog.BuildSystemPrompt(agent);
+                    task = BuildTaskMessage(agent, talep, peers, previousResults);
+                }
+                catch (Exception ex)
+                {
+                    return NotRun(agent, AgentRunStatus.Failed, "Ajan başlatılamadı: " + ex.Message);
+                }
+
+                return await _runner.RunAsync(agent, systemPrompt, task, RunId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return NotRun(agent, AgentRunStatus.Cancelled, "İptal edildi.");
+            }
+            catch (Exception ex)
+            {
+                // Çalıştırıcının kendi yakalayamadığı hatalar (ör. günlük dosyası açılamadı) yalnızca bu ajanı etkiler.
+                return NotRun(agent, AgentRunStatus.Failed, ex.GetType().Name + ": " + ex.Message);
+            }
+            finally
+            {
+                throttle.Release();
+            }
+        }
+
+        private static AgentRunResult NotRun(AgentDefinition agent, AgentRunStatus status, string message)
+            => new AgentRunResult(agent) { Status = status, ErrorMessage = message };
+
+        internal static string BuildTaskMessage(
             AgentDefinition agent,
             TalepDocument talep,
             IReadOnlyList<AgentDefinition> peers,
@@ -107,7 +160,8 @@ namespace CrmAgents.Core.Orchestration
             if (others.Count > 0)
                 sb.AppendLine("- Seninle aynı anda çalışan ajanlar: " + string.Join(", ", others.Select(o => o.DisplayName + " (" + o.Id + ")")));
 
-            sb.AppendLine("- Yazabileceğin klasörler: " + string.Join(", ", agent.Access.FileSystem.Write.Select(w => "`" + w + "`")));
+            var writable = agent.Access?.FileSystem?.Write ?? new List<string>();
+            sb.AppendLine("- Yazabileceğin klasörler: " + (writable.Count == 0 ? "(yok)" : string.Join(", ", writable.Select(w => "`" + w + "`"))));
             sb.AppendLine();
 
             if (previousResults != null && previousResults.Count > 0)

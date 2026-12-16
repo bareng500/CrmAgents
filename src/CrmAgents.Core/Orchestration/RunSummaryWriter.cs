@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -21,8 +22,8 @@ namespace CrmAgents.Core.Orchestration
                 Console.ForegroundColor = r.Succeeded ? ConsoleColor.Green : ConsoleColor.Red;
                 Console.Write(r.Succeeded ? "  [OK]   " : "  [HATA] ");
                 Console.ForegroundColor = old;
-                Console.WriteLine("{0,-22} {1,-16} tur:{2,-3} dosya:{3,-3} token(g/ç):{4}/{5}  {6:mm\\:ss}",
-                    r.Agent.Id, r.Status, r.Turns, r.WrittenFiles.Count, r.InputTokens, r.OutputTokens, r.Duration);
+                Console.WriteLine("{0,-22} {1,-16} tur:{2,-3} dosya:{3,-3} token(g/ç):{4}/{5}  {6}",
+                    r.Agent.Id, r.Status, r.Turns, r.WrittenFiles.Count, r.InputTokens, r.OutputTokens, FormatDuration(r.Duration));
                 if (!string.IsNullOrWhiteSpace(r.ErrorMessage))
                     Console.WriteLine("         " + r.ErrorMessage);
             }
@@ -46,8 +47,8 @@ namespace CrmAgents.Core.Orchestration
             sb.AppendLine("|---|---|---|---|---|---|---|---|");
             foreach (var r in results)
             {
-                sb.AppendLine(string.Format("| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7:mm\\:ss} |",
-                    r.Agent.DisplayName, r.Status, r.Turns, r.ToolCalls, r.InputTokens, r.OutputTokens, r.CacheReadTokens, r.Duration));
+                sb.AppendLine(string.Format("| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} |",
+                    r.Agent.DisplayName, r.Status, r.Turns, r.ToolCalls, r.InputTokens, r.OutputTokens, r.CacheReadTokens, FormatDuration(r.Duration)));
             }
 
             foreach (var r in results)
@@ -77,6 +78,19 @@ namespace CrmAgents.Core.Orchestration
 
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
             return path;
+        }
+
+        /// <summary>
+        /// Süreyi "dd:ss", bir saati aşarsa "s:dd:ss" biçiminde yazar. (Yalnızca "mm\:ss" biçimi saatleri yutuyordu:
+        /// 1 saat 5 dakika "05:00" görünüyordu.)
+        /// </summary>
+        public static string FormatDuration(TimeSpan duration)
+        {
+            if (duration < TimeSpan.Zero) duration = TimeSpan.Zero;
+            var minutesSeconds = duration.ToString(@"mm\:ss", CultureInfo.InvariantCulture);
+            return duration.TotalHours >= 1
+                ? ((int)duration.TotalHours).ToString(CultureInfo.InvariantCulture) + ":" + minutesSeconds
+                : minutesSeconds;
         }
 
         private static string MakeRelative(string root, string path)

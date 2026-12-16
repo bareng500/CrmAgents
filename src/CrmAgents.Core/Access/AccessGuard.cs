@@ -111,10 +111,22 @@ namespace CrmAgents.Core.Access
         {
             var rel = (relativePath ?? string.Empty).Trim().Replace('/', Path.DirectorySeparatorChar);
             if (rel.Length == 0 || rel == ".") return _root;
-            if (Path.IsPathRooted(rel))
-                throw new ToolException("Mutlak yol kullanılamaz; çalışma alanı köküne göre göreli yol ver: " + relativePath);
 
-            var full = Path.GetFullPath(Path.Combine(_root, rel)).TrimEnd(Path.DirectorySeparatorChar);
+            string full;
+            try
+            {
+                if (Path.IsPathRooted(rel))
+                    throw new ToolException("Mutlak yol kullanılamaz; çalışma alanı köküne göre göreli yol ver: " + relativePath);
+
+                full = Path.GetFullPath(Path.Combine(_root, rel)).TrimEnd(Path.DirectorySeparatorChar);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                // Geçersiz karakter, "dosya.md:akış" (NTFS alternatif veri akışı) veya çok uzun yol:
+                // ajana anlaşılır bir araç hatası dönsün, beklenmeyen hata olarak günlüğe düşmesin.
+                throw new ToolException("Geçersiz dosya yolu: '" + relativePath + "' (" + ex.Message + ")", ex);
+            }
+
             if (!IsUnder(full, new[] { _root }))
                 throw new ToolException("Çalışma alanı dışına çıkılamaz: " + relativePath);
             return full;

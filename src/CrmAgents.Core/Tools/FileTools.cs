@@ -45,6 +45,9 @@ namespace CrmAgents.Core.Tools
 
             foreach (var entry in Enumerate(full, recursive))
             {
+                // Ajana kapalı dosyalar (App.config, .env, anahtarlar) listede de gösterilmez.
+                if (!guard.CanRead(entry)) continue;
+
                 if (++count > MaxEntries)
                 {
                     output.AppendLine("… (liste " + MaxEntries + " girdide kesildi; daha dar bir klasör seç)");

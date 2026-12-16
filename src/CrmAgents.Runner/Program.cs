@@ -96,7 +96,7 @@ namespace CrmAgents.Runner
             }
         }
 
-        private static IReadOnlyList<AgentDefinition> SelectAgents(AgentCatalog catalog, IList<string> ids)
+        internal static IReadOnlyList<AgentDefinition> SelectAgents(AgentCatalog catalog, IList<string> ids)
         {
             if (ids.Count == 0) return catalog.Agents;
 

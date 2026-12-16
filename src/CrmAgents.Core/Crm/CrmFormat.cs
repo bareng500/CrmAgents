@@ -77,6 +77,8 @@ namespace CrmAgents.Core.Crm
                 case long _:
                 case decimal _:
                 case double _:
+                case float _:
+                    // float da sayı olarak döner; aksi halde ToString() kültüre göre "1,5" üretiyordu.
                     return value;
                 default:
                     return formatted ?? value.ToString();

@@ -68,12 +68,19 @@ namespace Crm.Plugins
             // Kabul edilen girişler: "0090 5XX…" (uluslararası 00 öneki), "+90 0 5XX…" (ülke kodundan sonra
             // fazladan 0), "+90 5XX…", "0 5XX…" ve "5XX…". Hepsi 10 haneli ulusal numaraya indirgenir.
             var d = rakamlar.ToString();
+
+            // Ülke kodu açıkça yazılmışsa (+49…, 0049…) ve Türkiye değilse dokunulmaz; aksi halde rakam sayısı
+            // tesadüfen 10'a denk gelen yabancı numaralar (+49 30 123456) Türk numarası sanılıp bozulurdu.
+            var ulkeKoduYazilmis = value.TrimStart().StartsWith("+") || d.StartsWith("00");
+            if (ulkeKoduYazilmis && !d.StartsWith("90") && !d.StartsWith("0090")) return null;
+
             if (d.Length == 14 && d.StartsWith("0090")) d = d.Substring(4);
             else if (d.Length == 13 && d.StartsWith("900")) d = d.Substring(3);
             else if (d.Length == 12 && d.StartsWith("90")) d = d.Substring(2);
             else if (d.Length == 11 && d.StartsWith("0")) d = d.Substring(1);
 
-            if (d.Length != 10) return null;
+            // Türkiye'de ulusal numara 0 veya 1 ile başlamaz (alan kodları 2-4, cep 5, 850 vb. 8).
+            if (d.Length != 10 || d[0] == '0' || d[0] == '1') return null;
 
             return "+90 " + d.Substring(0, 3) + " " + d.Substring(3, 3) + " " + d.Substring(6, 2) + " " + d.Substring(8, 2);
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
@@ -23,6 +24,35 @@ namespace CrmAgents.Core.Tools
         /// </summary>
         protected static Task<string> RunFetchAsync(ToolContext context, string fetchXml, CancellationToken cancellationToken)
         {
+            var max = context.Guard.MaxRecords;
+            var doc = PrepareFetch(fetchXml, max);
+
+            return Task.Run(() => context.RequireCrm().Execute(service =>
+            {
+                var result = service.RetrieveMultiple(new FetchExpression(doc.ToString(SaveOptions.DisableFormatting)));
+                var rows = LimitRows(CrmFormat.Rows(result), max, out var truncated);
+                return CrmFormat.ToJson(new
+                {
+                    entity = result.EntityName,
+                    count = rows.Count,
+                    moreRecords = result.MoreRecords || truncated,
+                    limit = max,
+                    rows,
+                });
+            }), cancellationToken);
+        }
+
+        /// <summary>
+        /// FetchXML'i ayrıştırır ve kayıt sınırını uygular: 'top' kaldırılır, 'count' en fazla
+        /// <paramref name="max"/> olur (geçersiz veya pozitif olmayan değerler de <paramref name="max"/> sayılır),
+        /// her zaman ilk sayfa istenir. Aggregate sorgularda CRM sayfalamayı desteklemediği için öznitelikler
+        /// değiştirilmez; onların satırları <see cref="LimitRows"/> ile kırpılır.
+        /// </summary>
+        internal static XDocument PrepareFetch(string fetchXml, int max)
+        {
+            if (string.IsNullOrWhiteSpace(fetchXml))
+                throw new ToolException("FetchXML boş olamaz.");
+
             XDocument doc;
             try
             {
@@ -37,31 +67,30 @@ namespace CrmAgents.Core.Tools
             if (fetch == null || fetch.Name.LocalName != "fetch")
                 throw new ToolException("Kök eleman <fetch> olmalıdır.");
 
-            var max = context.Guard.MaxRecords;
-            var isAggregate = string.Equals((string)fetch.Attribute("aggregate"), "true", StringComparison.OrdinalIgnoreCase);
-            if (!isAggregate)
+            if (!IsAggregate(fetch))
             {
                 fetch.SetAttributeValue("top", null);
-                var count = (int?)fetch.Attribute("count");
-                if (count == null || count > max)
+                var count = int.TryParse((string)fetch.Attribute("count"), out var c) ? c : 0;
+                if (count < 1 || count > max)
                     fetch.SetAttributeValue("count", max);
                 fetch.SetAttributeValue("page", 1);
             }
 
-            return Task.Run(() => context.RequireCrm().Execute(service =>
-            {
-                var result = service.RetrieveMultiple(new FetchExpression(doc.ToString(SaveOptions.DisableFormatting)));
-                var rows = CrmFormat.Rows(result);
-                return CrmFormat.ToJson(new
-                {
-                    entity = result.EntityName,
-                    count = rows.Count,
-                    moreRecords = result.MoreRecords,
-                    limit = isAggregate ? (int?)null : max,
-                    rows,
-                });
-            }), cancellationToken);
+            return doc;
         }
+
+        /// <summary>
+        /// Ajana dönecek satırları sınırlar. Aggregate sorgular (ör. groupby ile e-posta adresi başına sayım)
+        /// 'count' ile sınırlanamadığından, kişisel veri sınırı ('enFazlaKayit') burada da uygulanır.
+        /// </summary>
+        internal static List<T> LimitRows<T>(List<T> rows, int max, out bool truncated)
+        {
+            truncated = rows.Count > max;
+            return truncated ? rows.GetRange(0, max) : rows;
+        }
+
+        private static bool IsAggregate(XElement fetch)
+            => string.Equals((string)fetch.Attribute("aggregate"), "true", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>crm_fetchxml_query: serbest salt okunur FetchXML sorgusu.</summary>

@@ -19,7 +19,9 @@ namespace CrmAgents.Core.Orchestration
             if (string.IsNullOrWhiteSpace(path))
                 throw new ArgumentException("Talep dosyası belirtilmedi (--talep).");
 
-            var full = Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(workspaceRoot, path));
+            // Mutlak yollar da normalleştirilir: aksi halde "D:\Kok\..\Baska\talep.md" kök önekiyle başladığı için
+            // çalışma alanı içinde sanılır (Path.Combine mutlak yolu olduğu gibi döndürür).
+            var full = Path.GetFullPath(Path.Combine(workspaceRoot, path));
             if (!File.Exists(full))
                 throw new FileNotFoundException("Talep dosyası bulunamadı: " + full, full);
 
