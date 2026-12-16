@@ -100,11 +100,14 @@ namespace CrmAgents.Runner
         {
             if (ids.Count == 0) return catalog.Agents;
 
+            // Aynı ajan iki kez verilirse (ör. "plugin-gelistirici,Plugin-Gelistirici") iki kopyası aynı anda
+            // aynı günlük dosyasını açmaya ve aynı klasörlere yazmaya çalışır; her ajan yalnızca bir kez çalışır.
             var selected = new List<AgentDefinition>();
             foreach (var id in ids)
             {
                 var agent = catalog.Find(id) ?? throw new ArgumentException("Ajan bulunamadı: " + id + " (--liste ile mevcut ajanları görün)");
-                selected.Add(agent);
+                if (!selected.Contains(agent))
+                    selected.Add(agent);
             }
             return selected;
         }
@@ -160,7 +163,14 @@ namespace CrmAgents.Runner
                         break;
                     case "--ajanlar":
                     case "-a":
-                        o.AgentIds.AddRange(Next(args, ref i, arg).Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()));
+                        var ids = Next(args, ref i, arg).Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                                                        .Select(s => s.Trim())
+                                                        .Where(s => s.Length > 0)
+                                                        .ToList();
+                        // Boş liste sessizce "tüm ajanlar" anlamına gelmesin.
+                        if (ids.Count == 0)
+                            throw new ArgumentException(arg + " en az bir ajan kimliği içermelidir.");
+                        o.AgentIds.AddRange(ids);
                         break;
                     case "--mod":
                     case "-m":
