@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using CrmAgents.Core.Crm;
@@ -78,7 +79,7 @@ namespace CrmAgents.Core.Tools
         public ToolSchema Schema { get; } = new ToolSchema()
             .String("publisher_unique_name", "Yayıncı benzersiz adı (küçük harf, boşluksuz), örn. 'crmakademi'.", required: true)
             .String("publisher_display_name", "Yayıncı görünen adı.")
-            .String("customization_prefix", "Özelleştirme ön eki (2-8 küçük harf), örn. 'crma'. Yalnızca yeni yayıncı oluşturulurken kullanılır.")
+            .String("customization_prefix", "Özelleştirme ön eki (2-8 karakter, harfle başlar, yalnızca a-z ve rakam, 'mscrm' ile başlamaz), örn. 'crma'. Yalnızca yeni yayıncı oluşturulurken kullanılır.")
             .Integer("option_value_prefix", "Seçenek değeri ön eki (10000-99999). Yalnızca yeni yayıncı oluşturulurken kullanılır.")
             .String("solution_unique_name", "Çözüm benzersiz adı (boşluksuz), örn. 'SatisSureciIyilestirme'.", required: true)
             .String("solution_display_name", "Çözüm görünen adı.")
@@ -105,25 +106,26 @@ namespace CrmAgents.Core.Tools
                 var publisher = FindByUniqueName(service, "publisher", publisherName, "customizationprefix");
                 var solution = FindByUniqueName(service, "solution", solutionName, "version");
 
+                // Yeni yayıncı girdileri DryRun'da da doğrulanır: aksi halde plan başarılı görünür
+                // ("ön ek: , seçenek ön eki: 0") ama aynı çağrı --uygula ile çalıştırıldığında hata verir.
+                var newPrefix = publisher == null ? ValidateNewPublisher(prefix, optionPrefix) : null;
+
                 if (crm.DryRun)
                 {
                     return "[DryRun] CRM'de değişiklik yapılmadı. Plan:" + Environment.NewLine
                            + (publisher != null ? "- Yayıncı mevcut: " + publisherName + " (ön ek: " + publisher.GetAttributeValue<string>("customizationprefix") + ")"
-                                                : "- Yayıncı oluşturulacak: " + publisherName + " (ön ek: " + prefix + ", seçenek ön eki: " + optionPrefix + ")") + Environment.NewLine
+                                                : "- Yayıncı oluşturulacak: " + publisherName + " (ön ek: " + newPrefix + ", seçenek ön eki: " + optionPrefix + ")") + Environment.NewLine
                            + (solution != null ? "- Çözüm mevcut: " + solutionName + " v" + solution.GetAttributeValue<string>("version")
                                                : "- Çözüm oluşturulacak: " + solutionName + " v" + version);
                 }
 
                 if (publisher == null)
                 {
-                    if (string.IsNullOrWhiteSpace(prefix) || optionPrefix < 10000 || optionPrefix > 99999)
-                        throw new ToolException("Yeni yayıncı için customization_prefix ve 10000-99999 aralığında option_value_prefix zorunludur.");
-
                     var newPublisher = new Entity("publisher")
                     {
                         ["uniquename"] = publisherName,
                         ["friendlyname"] = publisherDisplay,
-                        ["customizationprefix"] = prefix.Trim().ToLowerInvariant(),
+                        ["customizationprefix"] = newPrefix,
                         ["customizationoptionvalueprefix"] = optionPrefix,
                     };
                     newPublisher.Id = service.Create(newPublisher);
@@ -147,6 +149,25 @@ namespace CrmAgents.Core.Tools
                 return "Çözüm oluşturuldu: " + solutionName + " (id: " + solutionId + ", v" + version + ")";
             }), cancellationToken);
         }
+
+        /// <summary>
+        /// Yeni yayıncının ön eklerini CRM kurallarına göre doğrular ve küçük harfe çevrilmiş ön eki döndürür:
+        /// özelleştirme ön eki 2-8 karakter, harfle başlayan, yalnızca harf/rakam ve 'mscrm' ile başlamayan bir değer;
+        /// seçenek değeri ön eki 10000-99999 aralığında olmalıdır.
+        /// </summary>
+        internal static string ValidateNewPublisher(string prefix, int optionPrefix)
+        {
+            var normalized = (prefix ?? string.Empty).Trim().ToLowerInvariant();
+            if (normalized.Length == 0 || optionPrefix < 10000 || optionPrefix > 99999)
+                throw new ToolException("Yeni yayıncı için customization_prefix ve 10000-99999 aralığında option_value_prefix zorunludur.");
+
+            if (!CustomizationPrefixPattern.IsMatch(normalized) || normalized.StartsWith("mscrm", StringComparison.Ordinal))
+                throw new ToolException("customization_prefix geçersiz: '" + prefix + "'. 2-8 karakter olmalı, harfle başlamalı, yalnızca harf (a-z) ve rakam içermeli, 'mscrm' ile başlamamalıdır.");
+
+            return normalized;
+        }
+
+        private static readonly Regex CustomizationPrefixPattern = new Regex("^[a-z][a-z0-9]{1,7}$");
 
         internal static Entity FindByUniqueName(IOrganizationService service, string entity, string uniqueName, params string[] columns)
         {

@@ -87,6 +87,7 @@ Testler Claude API'ye ve CRM'e **bağlanmaz**; anahtar veya bağlantı dizesi ge
 | `RepositoryConfigurationTests` | **Depodaki gerçek katalog:** araçlar kayıtlı mı, promptlar var mı, araç yetkileri profille uyumlu mu, paralel ajanların yazma klasörleri çakışıyor mu |
 | `FileToolsTests`, `ToolRegistryTests`, `ToolArgsTests` | `list_files` / `read_file` / `write_file`, araçların profile ve çevrimdışı moda göre verilmesi, araç girdisi okuma |
 | `AgentOrchestratorTests` | Paralel sınır (`--paralel`), pipeline aşama sırası ve rapor aktarımı, eksik prompt, iptal (Ctrl+C) sonrası özetin korunması |
+| `CrmCreateSolutionToolTests` | Yeni yayıncı ön eklerinin (`customization_prefix`, `option_value_prefix`) CRM kurallarına göre DryRun'da da doğrulanması |
 | `FetchXmlLimitTests`, `CrmFormatTests` | Kayıt sınırı (`enFazlaKayit`, aggregate dahil), CRM değerlerinin JSON'a çevrilmesi |
 | `TelefonNormalizasyonPluginTests` | Örnek plugin, CRM'in çağırdığı gibi (`IPlugin.Execute`); yabancı numaralara dokunulmaması |
 | `IsGunuEkleActivityTests` | Örnek workflow aktivitesi `WorkflowInvoker` ile: hafta sonu, resmi tatil, Türkiye saati gün sınırı |
